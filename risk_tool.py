@@ -362,6 +362,29 @@ def kupiec_test(exceed, level=0.95):
         "p_value": round(float(p_value), 4),
     }
 
+def breach_ci(breaches, days=None, conf=0.95):
+    """
+    Normal-approximation confidence interval for the true breach rate.
+
+    breaches: either the True/False exceedance series from exceeds(),
+              or the number of breaches as a plain number.
+    days:     number of backtest days. Optional when passing the series
+              (its length is used); required when passing a count.
+    Returns (low, high) as plain floats.
+    """
+    if np.ndim(breaches) > 0:  # a series/array of True/False, one per day
+        n = len(breaches)
+        if days is not None and days != n:
+            raise ValueError(f"days={days} but the breach series has {n} days")
+        breaches, days = int(np.sum(breaches)), n
+    elif days is None:
+        raise ValueError("days is required when breaches is a count")
+
+    p_hat = breaches / days
+    z = norm.ppf(1 - (1 - conf) / 2)
+    se = np.sqrt(p_hat * (1 - p_hat) / days)
+    return float(p_hat - z * se), float(p_hat + z * se)
+
 
 def exceedances_by_year(exceed, level=0.95):
     """Breaches per calendar year vs. the number expected - shows whether they cluster."""
