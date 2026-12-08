@@ -341,9 +341,26 @@ def kupiec_test(exceed, level=0.95):
     xlogy(a, b) computes a*log(b) but returns 0 when a == 0, which handles
     the x == 0 and x == T edge cases without log(0) errors.
     """
-     # TODO: x = exceed.sum(); T = len(exceed); p = 1 - level; p_hat = x / T
-    # TODO: log-likelihoods, LR, p_value = 1 - chi2.cdf(LR, df=1)
-    raise NotImplementedError
+    x = int(exceed.sum())
+    T = len(exceed)
+    if T == 0:
+        raise ValueError("No backtest days: the exceedance series is empty.")
+    p = 1 - level
+    p_hat = x / T
+
+    loglik_h0 = xlogy(T - x, 1 - p) + xlogy(x, p)
+    loglik_alt = xlogy(T - x, 1 - p_hat) + xlogy(x, p_hat)
+    lr = -2 * (loglik_h0 - loglik_alt)
+    p_value = chi2.sf(lr, df=1)  # same as 1 - chi2.cdf, but accurate for tiny p-values
+
+    return {
+        "breaches": x,
+        "days": T,
+        "expected": round(T * p, 1),
+        "rate": round(p_hat, 4),
+        "LR": round(float(lr), 3),
+        "p_value": round(float(p_value), 4),
+    }
 
 
 def exceedances_by_year(exceed, level=0.95):
@@ -422,7 +439,7 @@ def risk_report(tickers, weights, start="2012-01-01",
     print(f"\n== Can we trust the VaR ({level:.0%}, {window}-day window) ==")
     for method in ["historical", "parametric"]:
         var_series = rolling_var(port, method=method, level=level, window=window)
-        exceed = exceed(port, var_series)
+        exceed = exceeds(port, var_series)
         result = kupiec_test(exceed, level=level)
         backtests[method] = {"var": var_series, "exceed": exceed, "kupiec": result}
         print(f"{method}: {result}")
